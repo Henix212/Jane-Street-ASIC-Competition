@@ -6,7 +6,7 @@ See below to get started or for more information, check the [website](https://ti
 ## Setting up
 
 1. Edit [Makefile](Makefile) and modify `PROJECT_SOURCES` to point to your Verilog files.
-2. Edit [tb.v](tb.v) and replace `tt_um_example` with your module name.
+2. Edit [tb.v](tb.v) and replace the DUT instance with your module name (`tt_um_Henix212_proto_emu`).
 
 ## How to run
 
