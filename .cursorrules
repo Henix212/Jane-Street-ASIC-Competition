@@ -16,7 +16,7 @@ Before any RTL, test, floorplan, docs, pinout, SRAM, clock, GDS, or submission-r
 ## 1. Official contest constraints (from rules.md)
 - Process: IHP 130nm CMOS5L via Tiny Tapeout IHP Verilog template (main branch).
 - Area: 8x4 = 32 tiles, ~202um x 155um per tile, ~1.0 mm². Budget ~1K logic cells per tile.
-- SRAM: IHP SRAM macros are allowed, including more than one, if the design fits and passes precheck. Prefer SRAM over large FF arrays for instruction memory.
+- SRAM: IHP SRAM macros are allowed by the contest, including more than one, if the design fits and passes precheck. This project's SPEC currently locks FF-only IMEM (32x16) and FIFOs (4x16). Do not introduce SRAM unless SPEC.md is revised first.
 - Flow: synthesize early, check mapped cell area, leave room for CTS and routing, then run full P&R for timing.
 - Pins: 8 in, 8 out, 8 bidir, plus clk and rst_n. No analog pads. Internal analog/mixed-signal is allowed only if precheck passes.
 - Timing estimates (not measured): ~10 ns pad/mux round trip, ~66 MHz max output. No clock frequency target. RP2350 demo clock; 60 MHz is OK. Current SPEC target of 50 MHz is acceptable.
@@ -28,16 +28,18 @@ Before any RTL, test, floorplan, docs, pinout, SRAM, clock, GDS, or submission-r
 ## 2. ASIC Hardware Rules (CRITICAL)
 - Language: Synthesizable Verilog-2001 or SystemVerilog compatible with Yosys (OpenLane / Tiny Tapeout IHP flow). Avoid complex SystemVerilog constructs unsupported by Yosys.
 - Zero initial values: NEVER write `reg x = 0;` or use `initial` blocks in synthesizable RTL. ASIC flip-flops have no guaranteed power-on state.
-- Mandatory Reset: All sequential registers must be explicitly reset via active-low `rst_n`. Prefer synchronous active-low reset on `posedge clk`.
+- Mandatory Reset: All sequential registers must be explicitly reset via active-low `rst_n`. Prefer synchronous active-low reset on `posedge clk`. Reset `uio_oe=0`, `uio_out=0`, `PINMODE=0`.
+- Single clock: clock all RTL from Tiny Tapeout `clk`. Do not use `posedge PROG_CLK`. Synchronize `PROG_CLK`, `PROG_MOSI`, and `PROG_CS_N` with 2 FF. Host `PROG_CLK` must be <= `clk/4`.
 - No inferred latches: In all combinational blocks (`always @(*)`), assign a default value to all signals at the top of the block.
 - Tiny Tapeout I/O: Drive every output. Unused inputs must be consumed. Honor `ena` as always 1 when the design is powered, unless a future SPEC says otherwise.
-- Bidirectional pins (`uio`): For I2C or any open-drain bus, NEVER drive `uio_out` to `1'b1`. Tie `uio_out = 1'b0` and control the bus only by toggling `uio_oe` (`1'b1` = pull line to ground, `1'b0` = high-Z / external pull-up on the Pmod).
+- Bidirectional pins (`uio`): `PINMODE[i]=0` is push-pull. `PINMODE[i]=1` is open-drain: force pad `uio_out[i]=0` and drive the line only with `uio_oe` (`1` = pull low, `0` = High-Z / Pmod pull-up). I2C pins must use open-drain mode.
 - Unused signals: Explicitly tie off or consume unused signals or bits (`wire _unused = &{1'b0, ...};`).
 - Top module name must match `info.yaml` and start with `tt_um_`.
 
 ## 3. Area Constraints (8x4 tiles)
 - Stay inside 8x4 and the Tiny Tapeout precheck.
-- Avoid large flip-flop register arrays beyond a few hundred bytes. Use IHP SRAM macros for instruction/program memory when the floorplan benefits.
+- SPEC lock: IMEM is 32x16 flip-flops (512 FF) and each FIFO is 4x16. That is intentional and inside the 8x4 budget.
+- Do not add IHP SRAM macros while SPEC.md remains FF-only.
 - Avoid expensive hardware multipliers and dividers. Use bit shifts (`<<`, `>>`) and simple counters.
 - After meaningful RTL changes, prefer an early synthesis / area check over waiting for full GDS.
 
@@ -45,8 +47,9 @@ Before any RTL, test, floorplan, docs, pinout, SRAM, clock, GDS, or submission-r
 - Specification first: `SPEC.md` for design, `rules.md` for contest constraints.
 - Tests first: Before writing or modifying any RTL module, write or update the corresponding cocotb testbench in `test/`.
 - Co-simulation: Compare RTL waveforms and state transitions against `sim/golden_model.py` once that model exists.
-- Edge-case coverage: I2C clock stretching, UART parity/framing errors, all 4 SPI modes (CPOL/CPHA), reset during/after `rst_n`, and program reload after power-down/reselection.
+- Edge-case coverage: I2C clock stretching, UART parity/framing errors, all 4 SPI modes (CPOL/CPHA), reset during/after `rst_n`, `DJNZ` loops, `PINMODE` open-drain clamp, and program reload after power-down/reselection.
 - Keep the design reprogrammable. Protocol support must come from loaded microcode, not from a hardcoded UART/SPI/I2C-only FSM, because flexibility is the main judging criterion.
+- Demo programs are separate IMEM images, each <= 32 instructions, reloaded over the programming SPI.
 - Update `docs/info.md`, architecture/ISA docs, assembler or toolchain, example programs, and the verification write-up as the design evolves.
 - Gate-level simulation is strongly recommended before claiming a milestone is done.
 
@@ -55,3 +58,4 @@ Before any RTL, test, floorplan, docs, pinout, SRAM, clock, GDS, or submission-r
 - Do not assume CMOS5L pad timing is measured.
 - Do not skip reset, precheck, or GDS requirements to “just get RTL working”.
 - Do not treat a small number of demo protocols as enough if the architecture cannot be reprogrammed.
+- Do not add SRAM, a second RTL clock, or IMEM larger than 32 words unless SPEC.md is updated first.
