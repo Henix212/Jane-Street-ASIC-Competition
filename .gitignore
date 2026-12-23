@@ -3,6 +3,9 @@
 *.vcd
 *.fst
 *.fst.hier
+__pycache__/
+*.py[cod]
+*$py.class
 runs
 tt_submission
 src/user_config.json
