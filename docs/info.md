@@ -1,40 +1,72 @@
-<!---
+# Reprogrammable Protocol Emulator
 
-This file is used to generate your project datasheet. Please fill in the information below and delete any unused
-sections.
-
-You can also include images in this folder and reference them in the markdown. Each image must be less than
-512 kb in size, and the combined size of all images must be less than 1 MB.
--->
+Tiny Tapeout datasheet for `tt_um_Henix212_proto_emu`. Pin names match [`info.yaml`](../info.yaml). Longer docs: [`architecture.md`](architecture.md), [`isa.md`](isa.md), [`programming.md`](programming.md), [`verification.md`](verification.md).
 
 ## How it works
 
-This project is an 8x4 Tiny Tapeout design for a reprogrammable protocol emulator. The intended architecture is a compact sequencer that runs 16-bit microcode loaded over a dedicated programming SPI (`PROG_CLK`, `PROG_MOSI`, `PROG_CS_N`) while `CORE_RUN` is low, then executes that program to bit-bang UART, SPI, I2C, or custom protocols on the `uio` pins.
+This 8x4 design is a compact sequencer. A host loads 16-bit microcode over `PROG_CLK`, `PROG_MOSI`, and `PROG_CS_N` while `CORE_RUN` is low. The core then bit-bangs UART, SPI, I2C, or a custom pin pattern on `uio`.
 
-The current RTL top is `tt_um_Henix212_proto_emu`. It is still a synthesizable stub: `uo_out` is the 8-bit sum of `ui_in` and `uio_in`, and the bidirectional pins are held as inputs (`uio_oe = 0`, `uio_out = 0`). The sequencer, instruction memory, FIFOs, and protocol engines described in `SPEC.md` are not implemented yet.
+Protocol support comes from reloaded IMEM, not from hardcoded UART/SPI/I2C state machines.
 
-Pin roles from `info.yaml`:
+Storage is flip-flop only: IMEM 32×16, TX/RX FIFOs 4×16. Target clock 50 MHz. All flops use Tiny Tapeout `clk`. `rst_n` restores a known state. IMEM survives `rst_n` and must be rewritten. Deselect (`ena=0`) wipes IMEM; reload after reselection with the sequence in [`programming.md`](programming.md).
 
-- `ui[0:2]`: programming SPI (`PROG_CLK`, `PROG_MOSI`, `PROG_CS_N`)
-- `ui[3]`: `CORE_RUN`
-- `ui[4:5]`: dedicated protocol inputs
-- `ui[6:7]`: bank select
-- `uo[0]`: `PROG_MISO`
-- `uo[1:3]`: `IRQ_OUT`, `BUSY`, `ERR_FLAG`
-- `uo[4:7]`: debug state
-- `uio[0:7]`: protocol channels (`TX/MOSI/SDA`, `RX/MISO/SCL`, `SCLK`, `CS_N`, `AUX_0..3`)
+`PINMODE[i]=1` forces pad `uio_out[i]=0` for open-drain. I2C needs Pmod pull-ups. OE is independent of data.
+
+## Pinout
+
+| Pin | Name |
+| --- | --- |
+| `ui[0]` | `PROG_CLK` |
+| `ui[1]` | `PROG_MOSI` |
+| `ui[2]` | `PROG_CS_N` |
+| `ui[3]` | `CORE_RUN` |
+| `ui[4]` | `PROTO_IN_0` |
+| `ui[5]` | `PROTO_IN_1` |
+| `ui[6]` | `BANK_SEL_0` |
+| `ui[7]` | `BANK_SEL_1` |
+| `uo[0]` | `PROG_MISO` |
+| `uo[1]` | `IRQ_OUT` |
+| `uo[2]` | `BUSY` |
+| `uo[3]` | `ERR_FLAG` |
+| `uo[4]` | `DEBUG_STATE_0` (`PC[0]`) |
+| `uo[5]` | `DEBUG_STATE_1` (`PC[1]`) |
+| `uo[6]` | `DEBUG_STATE_2` (`PC[2]`) |
+| `uo[7]` | `DEBUG_STATE_3` (`PC[3]`) |
+| `uio[0]` | `CH0` (TX / MOSI / SDA) |
+| `uio[1]` | `CH1` (RX / MISO / SCL) |
+| `uio[2]` | `CH2` (SCLK) |
+| `uio[3]` | `CH3` (CS_N) |
+| `uio[4]` | `CH4` (AUX_0) |
+| `uio[5]` | `CH5` (AUX_1) |
+| `uio[6]` | `CH6` (AUX_2) |
+| `uio[7]` | `CH7` (AUX_3) |
+
+`BANK_SEL` is consumed and unused.
 
 ## How to test
 
-The current RTL simulation uses the Tiny Tapeout cocotb harness in `test/`.
+From the repo root:
 
-1. Install iverilog and the Python packages in `test/requirements.txt`.
-2. From `test/`, run `make -B`.
-3. `test/test.py` drives `clk`, applies reset on `rst_n`, then sets `ui_in = 20` and `uio_in = 30`.
-4. The stub is expected to produce `uo_out == 50`.
+```
+pip install -r test/requirements.txt
+PYTHONPATH=. pytest -q test/python
+cd test && make
+```
 
-When the emulator is implemented, replace that check with UART, SPI, and I2C tests against the programming interface and protocol pins.
+Requires `iverilog` and cocotb. Details: [`../test/README.md`](../test/README.md).
+
+Host load: halt, dummy SPI frame, 32 IMEM writes, `CLK_DIV`, `PINMODE`, then `CORE_RUN=1`. `PROG_CLK` must be ≤ `clk/4`.
+
+Assemble a demo:
+
+```
+python3 tools/asm.py programs/blink_custom.asm
+```
 
 ## External hardware
 
-None required for the current stub. A later protocol bring-up can use a host MCU or USB-SPI adapter on the programming pins, plus a logic analyzer on `uio` and the debug outputs.
+Pmod with I2C pull-ups. Optional SPI host and logic analyzer. No analog pads.
+
+## Status
+
+RTL and cocotb tests are in the repository. GDS, precheck, and gate-level simulation are produced by the Tiny Tapeout GitHub Actions flow and are not claimed complete in this datasheet until those jobs pass. Measured verification status: [`verification.md`](verification.md).

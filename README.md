@@ -1,42 +1,70 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+# Reprogrammable Protocol Emulator
 
-# Tiny Tapeout Verilog Project Template
+Jane Street / Tiny Tapeout ASIC entry. IHP 130nm CMOS5L, 8x4 tiles. Top: `tt_um_Henix212_proto_emu`. Clock target: 50 MHz.
 
-- [Read the documentation for project](docs/info.md)
+A 32-word sequencer runs reloaded 16-bit microcode. UART, SPI, I2C, and custom pin timing are IMEM images. Changing protocol means halt, reload, run.
 
-## What is Tiny Tapeout?
+## Quickstart
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+```
+pip install -r test/requirements.txt
+PYTHONPATH=. pytest -q test/python
+cd test && make
+```
 
-To learn more and get started, visit https://tinytapeout.com.
+Requires `iverilog` and cocotb.
 
-## Set up your Verilog project
+```
+python3 tools/asm.py programs/blink_custom.asm -o /tmp/blink.hex
+python3 tools/disasm.py /tmp/blink.hex
+python3 tools/upload.py programs/blink_custom.asm
+```
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+Formal SAT (SymbiYosys optional):
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+```
+test/formal/run_yosys_sat.sh
+```
 
-## Enable GitHub actions to build the results page
+## Documentation
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+| Document | Role |
+| --- | --- |
+| [`RULES.md`](RULES.md) | Contest rules and local file map |
+| [`SPEC.md`](SPEC.md) | Implementation lock, rev 0.6 |
+| [`docs/info.md`](docs/info.md) | Tiny Tapeout datasheet |
+| [`docs/architecture.md`](docs/architecture.md) | Blocks, clock, memories, pins |
+| [`docs/isa.md`](docs/isa.md) | Instruction set |
+| [`docs/programming.md`](docs/programming.md) | Host load, packing, demos |
+| [`docs/verification.md`](docs/verification.md) | Verification write-up |
+| [`tools/README.md`](tools/README.md) | Assembler and upload frames |
+| [`test/README.md`](test/README.md) | How to run tests |
 
-## Resources
+## Demo images
 
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
+| Program | Role |
+| --- | --- |
+| [`programs/uart_8n1.asm`](programs/uart_8n1.asm) | UART 8N1 TX, 7 instructions |
+| [`programs/uart_8n1_rx.asm`](programs/uart_8n1_rx.asm) | UART 8N1 RX, 8 instructions |
+| [`programs/spi_master_mode0.asm`](programs/spi_master_mode0.asm) … `mode3.asm` | SPI master, 4 modes, 14 instructions each |
+| [`programs/i2c_master_od.asm`](programs/i2c_master_od.asm) | I2C master write + stretch, 32 instructions |
+| [`programs/blink_custom.asm`](programs/blink_custom.asm) | Non-serial pin pattern, 11 instructions |
 
-## What next?
+Each image is a separate reload and is at most 32 instructions.
 
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+## Status
+
+Local remeasure, 25 December 2026:
+
+| Item | Result |
+| --- | --- |
+| RTL | Present in `src/` |
+| Golden pytest | 74 passed |
+| cocotb RTL | 63/63 passed |
+| Yosys SAT k-induction | Held for OD clamp and FIFO overflow/underflow |
+| Generic Yosys `synth` | 6719 cells, 1004 sequential cells. Not IHP mapped area |
+| SymbiYosys (`sby`) | Not installed |
+| GDS / precheck | Not present locally. `PDK_ROOT` unset |
+| Gate-level simulation | Not run. No `test/gate_level_netlist.v` |
+
+`src/config.json` keeps `CLOCK_PERIOD: 20` (50 MHz target). GitHub Actions `.github/workflows/gds.yaml` is the Tiny Tapeout GDS path.

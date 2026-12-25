@@ -105,15 +105,22 @@ The **write-up is weighted heavily**, including:
 
 ## 6. Local project mapping
 
-Use these repository files together:
+Use these repository files together. This section maps local files. It does not change the contest rules above.
 
-| Concern | Source of truth |
+| Concern | Local file |
 | --- | --- |
-| Official contest rules | `rules.md` (this file) |
-| Architecture, pinout, ISA, verification plan | `SPEC.md` |
-| Cursor / RTL / TDD working rules | `.cursorrules` |
-| Tile size, top module, pin names, clock | `info.yaml` |
-| Datasheet text | `docs/info.md` |
+| Official contest rules | [`RULES.md`](RULES.md) (this file; also `rules.md` on case-insensitive filesystems) |
+| Architecture, pinout, ISA, verification plan | [`SPEC.md`](SPEC.md) |
+| Cursor / RTL / TDD working rules | [`.cursorrules`](.cursorrules) |
+| Tile size, top module, pin names, clock | [`info.yaml`](info.yaml) |
+| Tiny Tapeout datasheet | [`docs/info.md`](docs/info.md) |
+| Architecture explanation | [`docs/architecture.md`](docs/architecture.md) |
+| ISA programmer reference | [`docs/isa.md`](docs/isa.md) |
+| Host load sequence and demos | [`docs/programming.md`](docs/programming.md) |
+| Verification write-up | [`docs/verification.md`](docs/verification.md) |
+| Assembler / disassembler / upload frames | [`tools/`](tools/) |
+| Reloaded IMEM images | [`programs/`](programs/) |
+| Golden model and tests | [`sim/`](sim/), [`test/`](test/) |
 
 Hard constraints that override implementation preference:
 
@@ -122,3 +129,5 @@ Hard constraints that override implementation preference:
 - Synthesizable RTL, explicit `rst_n`, no power-on-zero assumptions
 - 8x4 area budget, including optional IHP SRAM macros
 - Public repo, passing GDS + precheck, architecture/ISA docs, toolchain + examples, verification write-up
+
+This project currently locks FF-only IMEM 32×16 and FIFOs 4×16 in `SPEC.md`. SRAM remains allowed by the contest, and is unused here until `SPEC.md` is revised.

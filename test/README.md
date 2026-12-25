@@ -1,47 +1,94 @@
-# Sample testbench for a Tiny Tapeout project
+# Tests
 
-This is a sample testbench for a Tiny Tapeout project. It uses [cocotb](https://docs.cocotb.org/en/stable/) to drive the DUT and check the outputs.
-See below to get started or for more information, check the [website](https://tinytapeout.com/hdl/testing/).
+Verification for `tt_um_Henix212_proto_emu`. Method and honest coverage: [`../docs/verification.md`](../docs/verification.md). Oracle: [`../sim/golden_model.py`](../sim/golden_model.py).
 
-## Setting up
+## Setup
 
-1. Edit [Makefile](Makefile) and modify `PROJECT_SOURCES` to point to your Verilog files.
-2. Edit [tb.v](tb.v) and replace the DUT instance with your module name (`tt_um_Henix212_proto_emu`).
+From the repository root:
 
-## How to run
-
-To run the RTL simulation:
-
-```sh
-make -B
+```
+pip install -r test/requirements.txt
 ```
 
-To run gatelevel simulation, first harden your project and copy `../runs/wokwi/results/final/verilog/gl/{your_module_name}.v` to `gate_level_netlist.v`.
+Requires Python 3, `pytest`, cocotb 2.1, and Icarus Verilog (`iverilog`, `vvp`).
 
-Then run:
+## Golden-model pytest
 
-```sh
-make -B GATES=yes
+```
+PYTHONPATH=. pytest -q test/python
 ```
 
-If you wish to save the waveform in VCD format instead of FST format, edit tb.v to use `$dumpfile("tb.vcd");` and then run:
+`test/python/` checks ISA encode/decode, golden pads, SPI frames, FIFOs, reset, and assembler round-trip. These tests run the golden model. They do not instantiate RTL.
 
-```sh
-make -B FST=
+## cocotb RTL
+
+The Makefile uses `$(PWD)/../src`. Run it from `test/`:
+
+```
+cd test
+make
+python3 -m cocotb_tools.check_results results.xml
 ```
 
-This will generate `tb.vcd` instead of `tb.fst`.
+From the repository root, `cd test && make` is the same command.
 
-## How to view the waveform file
+Modules: `test_reset`, `test_prog_spi`, `test_isa`, `test_fifo`, `test_uart`, `test_spi`, `test_i2c`, `test_reload`.
 
-Using GTKWave
+[`host.py`](host.py) `DutHost` steps RTL and the golden model together. After each rising `clk`, pads `uo_out`, `uio_out`, and `uio_oe` are compared in the ReadOnly phase.
 
-```sh
-gtkwave tb.fst tb.gtkw
+[`prog.py`](prog.py) loads `programs/*.asm` and packs FIFO words.
+
+Protocol benches reload IMEM images:
+
+| File | What it drives |
+| --- | --- |
+| [`test_uart.py`](test_uart.py) | UART TX 115200 and 1 Mbaud; UART RX 1 Mbaud and a low stop bit |
+| [`test_spi.py`](test_spi.py) | Four reloaded SPI master modes and stuck MISO |
+| [`test_i2c.py`](test_i2c.py) | I2C write, ACK, STOP, clock stretch, OD pads |
+| [`test_reload.py`](test_reload.py) | UART then blink reload; `ena=0` wipe then full reload |
+
+Host SPI in these benches uses `PROG_CLK = clk/8` (`SPI_HALF_CYCLES = 4`). SPEC limit is `PROG_CLK <= clk/4`.
+
+Waveforms: [`tb.v`](tb.v) dumps `tb.fst`.
+
 ```
-
-Using Surfer
-
-```sh
+gtkwave tb.fst
 surfer tb.fst
 ```
+
+## Formal
+
+```
+test/formal/run_yosys_sat.sh
+```
+
+Yosys SAT k-induction checks:
+
+- [`formal/pinmode_od.v`](formal/pinmode_od.v): `PINMODE[i]=1` forces pad `uio_out[i]=0`
+- [`formal/fifo_err.v`](formal/fifo_err.v): push-on-full / pop-on-empty raise overflow/underflow and keep occupancy
+
+SymbiYosys jobs [`formal/pinmode_od.sby`](formal/pinmode_od.sby) and [`formal/fifo_err.sby`](formal/fifo_err.sby) are in the tree for a machine that has `sby`.
+
+## Gate-level
+
+After a Tiny Tapeout GDS build, copy the gate-level netlist to `test/gate_level_netlist.v`, set `PDK_ROOT`, then:
+
+```
+cd test
+make GATES=yes
+```
+
+This step needs the IHP cell models. It is ready in the Makefile. It has not been run in this repository snapshot.
+
+## Files
+
+| Path | Role |
+| --- | --- |
+| `test/python/` | Golden-model pytest |
+| `test/host.py` | GoldenHost and DutHost lockstep |
+| `test/prog.py` | Assemble and FIFO packing |
+| `test/tb.v` | DUT instance and FST dump |
+| `test/Makefile` | cocotb / Icarus |
+| `test/formal/` | Yosys SAT and `.sby` jobs |
+| `sim/golden_model.py` | Cycle-accurate oracle |
+| `programs/` | Reloaded IMEM images |
