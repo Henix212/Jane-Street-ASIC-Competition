@@ -135,3 +135,48 @@ async def test_irq_clear_only_selected_fifo(dut):
     status = await host.status()
     assert status & (1 << isa.ST_RX_EMPTY)
     assert not (status & (1 << isa.ST_TX_EMPTY))
+
+
+@cocotb.test()
+async def test_fifo_pointer_wrap_eight(dut):
+    host = await boot_dut(dut)
+    pulled = []
+    for i in range(8):
+        if i:
+            await host.pulse_rst()
+        code, _, _ = await host.transact(isa.CMD_PUSH_TX, 0, 0x0100 + i)
+        assert code == isa.CMD_PUSH_TX
+        await host.load_sequence(
+            [isa.insn_pull(0), isa.insn_jmp(isa.JMP_ALWAYS, 1)]
+        )
+        await host.start()
+        await host.clocks(6)
+        await host.halt()
+        _, _, osr = await host.read_reg(isa.REG_OSR)
+        pulled.append(osr)
+    assert pulled == [0x0100 + i for i in range(8)]
+
+
+@cocotb.test()
+async def test_core_push_and_host_pop_overlap(dut):
+    host = await boot_dut(dut)
+    host.uio_in = 0x01
+    await host.load_sequence(
+        [
+            isa.insn_in(isa.IN_UIO0, 1),
+            isa.insn_push(0, 1),
+            isa.insn_jmp(isa.JMP_ALWAYS, 0),
+        ]
+    )
+    await host.start()
+    words = []
+    for _ in range(6):
+        await host.clocks(8)
+        status = await host.status()
+        if not (status & (1 << isa.ST_RX_EMPTY)):
+            code, _, data = await host.transact(isa.CMD_POP_RX)
+            if code == isa.CMD_POP_RX:
+                words.append(data & 1)
+    await host.halt()
+    assert len(words) >= 2
+    assert all(bit == 1 for bit in words)

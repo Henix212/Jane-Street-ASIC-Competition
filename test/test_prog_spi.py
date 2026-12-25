@@ -154,3 +154,83 @@ async def test_write_ctrl_clear_bits_self_clear(dut):
     assert code == isa.CMD_WRITE_CTRL
     assert data & 0xFF == (1 << isa.CTRL_IRQ_EN)
     assert (int(dut.uo_out.value) >> 3) & 1 == 0
+
+
+@cocotb.test()
+async def test_cs_high_clock_toggle_does_not_shift(dut):
+    host = await boot_dut(dut)
+    host.cs_n = 1
+    for _ in range(8):
+        host.spi_clk ^= 1
+        host.mosi ^= 1
+        await host.clocks(SPI_HALF_CYCLES)
+    await host.transact(isa.CMD_SET_IMEM_PTR, 0, 0)
+    _, _, ptr = await host.transact(isa.CMD_READ_REG, isa.REG_IMEM_PTR)
+    assert ptr == 0
+
+
+@cocotb.test()
+async def test_imem_addr_field_ignored(dut):
+    host = await boot_dut(dut)
+    await host.dummy()
+    code, addr, data = await host.transact(isa.CMD_SET_IMEM_PTR, 0xF, 2)
+    assert code == isa.CMD_SET_IMEM_PTR
+    assert addr == 0
+    assert data == 2
+    await host.transact(isa.CMD_WRITE_IMEM, 0xF, 0xE0AA)
+    await host.transact(isa.CMD_SET_IMEM_PTR, 0, 2)
+    _, _, word = await host.transact(isa.CMD_READ_IMEM, 0x7, 0)
+    assert word == 0xE0AA
+
+
+@cocotb.test()
+async def test_pop_rx_empty_resp_data_zero(dut):
+    host = await boot_dut(dut)
+    await host.dummy()
+    code, _, data = await host.transact(isa.CMD_POP_RX, 0, 0)
+    assert code == isa.RESP_ERR
+    assert data & (1 << isa.ST_ERR)
+    assert data & (1 << isa.ST_RX_EMPTY)
+
+
+@cocotb.test()
+async def test_status_bits_and_clr_irq(dut):
+    host = await boot_dut(dut)
+    status = await host.status()
+    assert status & 0x05 == 0x05
+    assert not (status & (1 << isa.ST_BUSY))
+    await host.load_sequence(
+        [isa.insn_irq(set_=1, idx=isa.IRQ_SOFT), isa.insn_jmp(isa.JMP_ALWAYS, 1)]
+    )
+    await host.start()
+    await host.clocks(6)
+    status = await host.status()
+    assert status & (1 << isa.ST_IRQ)
+    assert status & (1 << isa.ST_BUSY)
+    assert status & (1 << isa.ST_RUNNING)
+    await host.halt()
+    await host.transact(
+        isa.CMD_WRITE_CTRL, 0, (1 << isa.CTRL_CLR_IRQ) | (1 << isa.CTRL_IRQ_EN)
+    )
+    status = await host.status()
+    assert not (status & (1 << isa.ST_IRQ))
+    _, _, ctrl = await host.transact(isa.CMD_READ_REG, isa.REG_CTRL)
+    assert ctrl & 0xFF == (1 << isa.CTRL_IRQ_EN)
+
+
+@cocotb.test()
+async def test_read_reg_map_and_success_echo(dut):
+    host = await boot_dut(dut)
+    await host.dummy()
+    await host.transact(isa.CMD_WRITE_X, 0, 0xABCD)
+    await host.transact(isa.CMD_WRITE_Y, 0, 0x1234)
+    code, addr, data = await host.transact(isa.CMD_READ_REG, isa.REG_X)
+    assert code == isa.CMD_READ_REG
+    assert addr == isa.REG_X
+    assert data == 0xABCD
+    _, _, data = await host.transact(isa.CMD_READ_REG, isa.REG_Y)
+    assert data == 0x1234
+    _, _, data = await host.transact(isa.CMD_READ_REG, isa.REG_OSR)
+    assert data == 0
+    _, _, data = await host.transact(isa.CMD_READ_REG, isa.REG_ISR)
+    assert data == 0

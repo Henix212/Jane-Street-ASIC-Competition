@@ -228,6 +228,7 @@ class DutHost:
         self.mosi = 0
         self.cs_n = 1
         self.rst_n = 1
+        self.bus_hook = None
         self.model = GoldenModel()
 
     def ui(self):
@@ -242,6 +243,8 @@ class DutHost:
         )
 
     def _drive(self, ena=1):
+        if self.bus_hook is not None:
+            self.bus_hook(self)
         self.dut.ena.value = 1 if ena else 0
         self.dut.rst_n.value = 1 if self.rst_n else 0
         self.dut.ui_in.value = self.ui()
@@ -253,13 +256,15 @@ class DutHost:
         assert int(self.dut.uio_oe.value) == (self.model.uio_oe & 0xFF)
 
     async def step(self, ena=1, check=True):
-        from cocotb.triggers import RisingEdge
+        from cocotb.triggers import NextTimeStep, ReadOnly, RisingEdge
 
         self._drive(ena=ena)
         await RisingEdge(self.dut.clk)
         self.model.step(self.ui(), self.uio_in, ena=ena)
+        await ReadOnly()
         if check and ena and self.rst_n:
             self.compare_pads()
+        await NextTimeStep()
 
     async def clocks(self, n, ena=1, check=True):
         for _ in range(n):
@@ -275,11 +280,13 @@ class DutHost:
         self.mosi = 0
         self.cs_n = 1
         self.rst_n = 0
-        self.dut.ena.value = 1
+        self.dut.ena.value = 0
         self.dut.ui_in.value = self.ui()
         self.dut.uio_in.value = 0
         self.dut.rst_n.value = 0
         self.model.power_down()
+        await self.clocks(SYNC_CYCLES, ena=0, check=False)
+        self.dut.ena.value = 1
         self.model.reset(0)
         await self.clocks(SYNC_CYCLES, check=False)
         self.rst_n = 1
@@ -347,13 +354,45 @@ class DutHost:
             await self.transact(isa.CMD_WRITE_IMEM, 0, word)
         return image
 
-    async def load_sequence(self, words, clk_div=0, pinmode=0):
+    async def pulse_rst(self):
+        """Hard reset. IMEM is kept. SPEC §5.7."""
+        self.rst_n = 0
+        self.run = 0
+        self.spi_clk = 0
+        self.cs_n = 1
+        self.mosi = 0
+        self.model.reset(0)
+        await self.clocks(SYNC_CYCLES, check=False)
+        self.rst_n = 1
+        self.dut.rst_n.value = 1
+        self.model.reset(1)
+        await self.clocks(SYNC_CYCLES)
+
+    async def load_sequence(
+        self,
+        words,
+        clk_div=0,
+        pinmode=0,
+        x=None,
+        y=None,
+        ctrl=None,
+        tx_words=None,
+    ):
         self.run = 0
         await self.clocks(SYNC_CYCLES)
         dummy = await self.dummy()
         await self.load_imem(words)
         await self.transact(isa.CMD_WRITE_CLK_DIV, 0, clk_div)
+        if x is not None:
+            await self.transact(isa.CMD_WRITE_X, 0, x)
+        if y is not None:
+            await self.transact(isa.CMD_WRITE_Y, 0, y)
         await self.transact(isa.CMD_WRITE_PINMODE, 0, pinmode)
+        if ctrl is not None:
+            await self.transact(isa.CMD_WRITE_CTRL, 0, ctrl)
+        if tx_words:
+            for word in tx_words:
+                await self.transact(isa.CMD_PUSH_TX, 0, word)
         return dummy
 
     async def start(self):
@@ -363,6 +402,25 @@ class DutHost:
     async def halt(self):
         self.run = 0
         await self.clocks(SYNC_CYCLES)
+
+    async def rewind_pc(self):
+        """Walk PC to 0 with NOPs. Keeps FIFOs. Halt does not rewind PC."""
+        await self.halt()
+        _, _, pc = await self.read_reg(isa.REG_PC)
+        pc &= 0x1F
+        if pc == 0:
+            return
+        await self.load_imem([isa.NOP] * isa.IMEM_WORDS)
+        self.run = 1
+        # 2-FF CORE_RUN plus one NOP per remaining address, then wrap margin.
+        await self.clocks(SYNC_CYCLES + (32 - pc) + 2)
+        await self.halt()
+        _, _, now = await self.read_reg(isa.REG_PC)
+        if (now & 0x1F) != 0:
+            # Halt sync can retire a couple of NOPs; walk the rest.
+            self.run = 1
+            await self.clocks(SYNC_CYCLES + 32)
+            await self.halt()
 
 
 async def boot_dut(dut):

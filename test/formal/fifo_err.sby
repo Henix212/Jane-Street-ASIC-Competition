@@ -1,0 +1,15 @@
+[options]
+mode prove
+depth 20
+
+[engines]
+smtbmc
+
+[script]
+read_verilog -formal ../../src/fifo.v fifo_err.v
+hierarchy -top fifo_err_formal
+proc; flatten; opt
+
+[files]
+../../src/fifo.v
+fifo_err.v

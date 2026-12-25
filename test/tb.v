@@ -19,6 +19,14 @@ module tb ();
   reg ena;
   reg [7:0] ui_in;
   reg [7:0] uio_in;
+
+  initial begin
+    clk = 1'b0;
+    rst_n = 1'b0;
+    ena = 1'b1;
+    ui_in = 8'h04; // PROG_CS_N idle high
+    uio_in = 8'h00;
+  end
   wire [7:0] uo_out;
   wire [7:0] uio_out;
   wire [7:0] uio_oe;

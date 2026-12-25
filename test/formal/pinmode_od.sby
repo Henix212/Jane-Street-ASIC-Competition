@@ -1,0 +1,15 @@
+[options]
+mode prove
+depth 2
+
+[engines]
+smtbmc
+
+[script]
+read_verilog -formal ../../src/io_mux.v pinmode_od.v
+hierarchy -top pinmode_od_formal
+proc; flatten; opt
+
+[files]
+../../src/io_mux.v
+pinmode_od.v
