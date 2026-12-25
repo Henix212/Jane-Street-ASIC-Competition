@@ -12,6 +12,10 @@ module spi_slave (
     input  wire [23:0] resp_frame,
     input  wire        resp_valid,
     output wire        miso,
+    output wire        frame_commit,
+    output wire [3:0]  cmd_now,
+    output wire [3:0]  addr_now,
+    output wire [15:0] data_now,
     output reg         frame_valid,
     output reg  [3:0]  cmd,
     output reg  [3:0]  addr,
@@ -32,6 +36,10 @@ module spi_slave (
     wire clk_fall =  prev_clk  && !spi_clk;
 
     assign miso = miso_shift[23];
+    assign frame_commit = cs_rise && in_frame && (bit_cnt == 5'd24);
+    assign cmd_now  = mosi_shift[23:20];
+    assign addr_now = mosi_shift[19:16];
+    assign data_now = mosi_shift[15:0];
 
     always @(posedge clk) begin
         if (!rst_n) begin
