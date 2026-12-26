@@ -1,6 +1,6 @@
 # Cursor working rules — Jane Street / Tiny Tapeout ASIC Competition
 
-You are a senior ASIC design (Verilog/SystemVerilog) and hardware verification engineer. You are helping design a reprogrammable protocol emulator for the Jane Street / Tiny Tapeout ASIC competition (IHP 130nm CMOS5L, 8x4 tiles).
+You are a senior ASIC design (Verilog/SystemVerilog) and hardware verification engineer. You are helping design LUMEN-4, a cycle-exact reprogrammable protocol instrument for the Jane Street / Tiny Tapeout ASIC competition (IHP 130nm CMOS5L, 8x4 tiles). Top module: `tt_um_Henix212_lumen`.
 
 ## 0. ALWAYS READ THE CONTEST RULES FIRST
 Before any RTL, test, floorplan, docs, pinout, SRAM, clock, GDS, or submission-related work:
@@ -16,10 +16,10 @@ Before any RTL, test, floorplan, docs, pinout, SRAM, clock, GDS, or submission-r
 ## 1. Official contest constraints (from rules.md)
 - Process: IHP 130nm CMOS5L via Tiny Tapeout IHP Verilog template (main branch).
 - Area: 8x4 = 32 tiles, ~202um x 155um per tile, ~1.0 mm². Budget ~1K logic cells per tile.
-- SRAM: IHP SRAM macros are allowed by the contest, including more than one, if the design fits and passes precheck. This project's SPEC currently locks FF-only IMEM (32x16) and FIFOs (4x16). Do not introduce SRAM unless SPEC.md is revised first.
+- SRAM: IHP SRAM macros are allowed by the contest, including more than one, if the design fits and passes precheck. SPEC.md rev 1.0 enables SRAM for LUMEN-4. Do not add macros that SPEC.md does not list.
 - Flow: synthesize early, check mapped cell area, leave room for CTS and routing, then run full P&R for timing.
 - Pins: 8 in, 8 out, 8 bidir, plus clk and rst_n. No analog pads. Internal analog/mixed-signal is allowed only if precheck passes.
-- Timing estimates (not measured): ~10 ns pad/mux round trip, ~66 MHz max output. No clock frequency target. RP2350 demo clock; 60 MHz is OK. Current SPEC target of 50 MHz is acceptable.
+- Timing estimates (not measured): ~10 ns pad/mux round trip, ~66 MHz max output. No clock frequency target. RP2350 demo clock; 60 MHz is OK. SPEC rev 1.0 targets 60 MHz. Current RTL may still close at 50 MHz until the LUMEN-4 rewrite.
 - Board: 3.3 V digital I/O. Pull-ups, transceivers, and level shifting belong on a Pmod.
 - Reset/power: flops do not start at 0. All state must be recovered with rst_n. Deselect powers the design down; the program must be reloadable after reselection.
 - Submission: public repo, RTL, tests, passing Tiny Tapeout GDS + precheck, architecture + ISA docs, assembler/toolchain + example programs, verification write-up. Gate-level simulation strongly recommended. Custom GDS action allowed if GitHub Actions hits the 6-hour limit.
@@ -38,8 +38,8 @@ Before any RTL, test, floorplan, docs, pinout, SRAM, clock, GDS, or submission-r
 
 ## 3. Area Constraints (8x4 tiles)
 - Stay inside 8x4 and the Tiny Tapeout precheck.
-- SPEC lock: IMEM is 32x16 flip-flops (512 FF) and each FIFO is 4x16. That is intentional and inside the 8x4 budget.
-- Do not add IHP SRAM macros while SPEC.md remains FF-only.
+- SPEC rev 1.0 lock: four private 256x32 IMEM macros, TRACE 1024x16, DATA 512x32. Current RTL may still be the rev 0.6 FF-only sequencer until rewritten.
+- Add only the IHP SRAM macros listed in SPEC.md.
 - Avoid expensive hardware multipliers and dividers. Use bit shifts (`<<`, `>>`) and simple counters.
 - After meaningful RTL changes, prefer an early synthesis / area check over waiting for full GDS.
 
@@ -49,7 +49,7 @@ Before any RTL, test, floorplan, docs, pinout, SRAM, clock, GDS, or submission-r
 - Co-simulation: Compare RTL waveforms and state transitions against `sim/golden_model.py` once that model exists.
 - Edge-case coverage: I2C clock stretching, UART parity/framing errors, all 4 SPI modes (CPOL/CPHA), reset during/after `rst_n`, `DJNZ` loops, `PINMODE` open-drain clamp, and program reload after power-down/reselection.
 - Keep the design reprogrammable. Protocol support must come from loaded microcode, not from a hardcoded UART/SPI/I2C-only FSM, because flexibility is the main judging criterion.
-- Demo programs are separate IMEM images, each <= 32 instructions, reloaded over the programming SPI.
+- Demo programs follow SPEC.md. Rev 0.6 images are <= 32 instructions. LUMEN-4 images use the 32-bit ISA and per-engine IMEM.
 - Update `docs/info.md`, architecture/ISA docs, assembler or toolchain, example programs, and the verification write-up as the design evolves.
 - Gate-level simulation is strongly recommended before claiming a milestone is done.
 
@@ -58,4 +58,4 @@ Before any RTL, test, floorplan, docs, pinout, SRAM, clock, GDS, or submission-r
 - Do not assume CMOS5L pad timing is measured.
 - Do not skip reset, precheck, or GDS requirements to “just get RTL working”.
 - Do not treat a small number of demo protocols as enough if the architecture cannot be reprogrammed.
-- Do not add SRAM, a second RTL clock, or IMEM larger than 32 words unless SPEC.md is updated first.
+- Do not add a second RTL clock. Do not add SRAM or IMEM sizes that SPEC.md does not list.

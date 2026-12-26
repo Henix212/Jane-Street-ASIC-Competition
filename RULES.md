@@ -130,4 +130,4 @@ Hard constraints that override implementation preference:
 - 8x4 area budget, including optional IHP SRAM macros
 - Public repo, passing GDS + precheck, architecture/ISA docs, toolchain + examples, verification write-up
 
-This project currently locks FF-only IMEM 32×16 and FIFOs 4×16 in `SPEC.md`. SRAM remains allowed by the contest, and is unused here until `SPEC.md` is revised.
+`SPEC.md` rev 1.0 is LUMEN-4 and enables IHP SRAM. Current RTL may still be the rev 0.6 FF-only sequencer until that architecture is implemented. SRAM remains allowed by the contest.
