@@ -1,6 +1,6 @@
-# Reprogrammable Protocol Emulator
+# LUMEN-4
 
-Tiny Tapeout datasheet for `tt_um_Henix212_proto_emu`. Pin names match [`info.yaml`](../info.yaml). Longer docs: [`architecture.md`](architecture.md), [`isa.md`](isa.md), [`programming.md`](programming.md), [`verification.md`](verification.md).
+Tiny Tapeout datasheet for `tt_um_Henix212_lumen`. Pin names match [`info.yaml`](../info.yaml). Longer docs: [`architecture.md`](architecture.md), [`isa.md`](isa.md), [`programming.md`](programming.md), [`verification.md`](verification.md). Architecture lock: [`../SPEC.md`](../SPEC.md) rev 1.0.
 
 ## How it works
 

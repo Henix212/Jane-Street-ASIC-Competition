@@ -1,6 +1,6 @@
-# Reprogrammable Protocol Emulator
+# LUMEN-4
 
-Jane Street / Tiny Tapeout ASIC entry. IHP 130nm CMOS5L, 8x4 tiles. Top: `tt_um_Henix212_proto_emu`. Clock target: 50 MHz.
+Jane Street / Tiny Tapeout ASIC entry. IHP 130nm CMOS5L, 8x4 tiles. Top: `tt_um_Henix212_lumen`. Clock target: 50 MHz on the current RTL; SPEC rev 1.0 locks 60 MHz.
 
 A 32-word sequencer runs reloaded 16-bit microcode. UART, SPI, I2C, and custom pin timing are IMEM images. Changing protocol means halt, reload, run.
 
@@ -31,7 +31,7 @@ test/formal/run_yosys_sat.sh
 | Document | Role |
 | --- | --- |
 | [`RULES.md`](RULES.md) | Contest rules and local file map |
-| [`SPEC.md`](SPEC.md) | Implementation lock, rev 0.6 |
+| [`SPEC.md`](SPEC.md) | Implementation lock, rev 1.0 LUMEN-4 |
 | [`docs/info.md`](docs/info.md) | Tiny Tapeout datasheet |
 | [`docs/architecture.md`](docs/architecture.md) | Blocks, clock, memories, pins |
 | [`docs/isa.md`](docs/isa.md) | Instruction set |

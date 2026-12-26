@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Protocol emulator core. SPEC rev 0.5.
+// LUMEN core. Current RTL is the rev 0.6 sequencer; SPEC rev 1.0 is the lock.
 
 `default_nettype none
 
-module proto_emu_core (
+module lumen_core (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
     input  wire [7:0] uio_in,

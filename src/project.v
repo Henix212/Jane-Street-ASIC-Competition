@@ -5,7 +5,7 @@
 
 `default_nettype none
 
-module tt_um_Henix212_proto_emu (
+module tt_um_Henix212_lumen (
     input  wire [7:0] ui_in,    // Dedicated inputs
     output wire [7:0] uo_out,   // Dedicated outputs
     input  wire [7:0] uio_in,   // IOs: Input path
@@ -16,7 +16,7 @@ module tt_um_Henix212_proto_emu (
     input  wire       rst_n     // reset_n - low to reset
 );
 
-    proto_emu_core u_core (
+    lumen_core u_core (
         .ui_in(ui_in),
         .uo_out(uo_out),
         .uio_in(uio_in),

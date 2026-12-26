@@ -1,6 +1,6 @@
 # Verification
 
-Contest verification write-up for `tt_um_Henix212_proto_emu`. Implementation lock: [`SPEC.md`](../SPEC.md) rev 0.6. How to run tests: [`../test/README.md`](../test/README.md).
+Contest verification write-up for LUMEN-4, top module `tt_um_Henix212_lumen`. Implementation lock: [`SPEC.md`](../SPEC.md) rev 1.0. Current RTL tests still cover the rev 0.6 sequencer. How to run tests: [`../test/README.md`](../test/README.md).
 
 A checkbox below stays checked only when a cocotb RTL test or the Yosys SAT formal job asserts that item. Golden-model pytest results are reported separately. An assembled program is not a proof.
 

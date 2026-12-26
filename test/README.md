@@ -1,6 +1,6 @@
 # Tests
 
-Verification for `tt_um_Henix212_proto_emu`. Method and honest coverage: [`../docs/verification.md`](../docs/verification.md). Oracle: [`../sim/golden_model.py`](../sim/golden_model.py).
+Verification for LUMEN-4, top module `tt_um_Henix212_lumen`. Method and honest coverage: [`../docs/verification.md`](../docs/verification.md). Oracle: [`../sim/golden_model.py`](../sim/golden_model.py).
 
 ## Setup
 

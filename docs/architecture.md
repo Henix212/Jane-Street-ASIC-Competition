@@ -1,6 +1,6 @@
 # Architecture
 
-This is the architecture document for the Jane Street / Tiny Tapeout entry `tt_um_Henix212_proto_emu`.
+This is the architecture document for the Jane Street / Tiny Tapeout entry LUMEN-4, top module `tt_um_Henix212_lumen`.
 
 Implementation locks: [`SPEC.md`](../SPEC.md). Pin names: [`info.yaml`](../info.yaml). Contest rules: [`RULES.md`](../RULES.md). ISA: [`isa.md`](isa.md). Host load: [`programming.md`](programming.md). Tests: [`verification.md`](verification.md).
 
@@ -34,7 +34,7 @@ UART, SPI, and I2C are not Verilog state machines. They are reloaded IMEM images
 | File | Role |
 | --- | --- |
 | [`src/project.v`](../src/project.v) | Tiny Tapeout wrapper |
-| [`src/proto_emu_core.v`](../src/proto_emu_core.v) | Reset/`ena`, SPI decode, FIFOs, IRQ/ERR |
+| [`src/lumen_core.v`](../src/lumen_core.v) | Reset/`ena`, SPI decode, FIFOs, IRQ/ERR |
 | [`src/sync_2ff.v`](../src/sync_2ff.v) | 2-FF synchronizers |
 | [`src/spi_slave.v`](../src/spi_slave.v) | Host programming SPI |
 | [`src/imem.v`](../src/imem.v) | 32×16 instruction memory |
@@ -43,7 +43,7 @@ UART, SPI, and I2C are not Verilog state machines. They are reloaded IMEM images
 | [`src/shifter.v`](../src/shifter.v) | OSR/ISR, IN/OUT, OE data |
 | [`src/io_mux.v`](../src/io_mux.v) | PINMODE clamp and status packing |
 
-Top module and tile size come from `info.yaml`: `tt_um_Henix212_proto_emu`, `8x4`, `clock_hz: 50000000`.
+Top module and tile size come from `info.yaml`: `tt_um_Henix212_lumen`, `8x4`, `clock_hz: 50000000`.
 
 ## Two pin roles
 
